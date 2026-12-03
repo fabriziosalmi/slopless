@@ -1,0 +1,7 @@
+{
+  "gate_options": {
+    "merge_conflict_markers": {
+      "exclude_paths": ["docs/rules/VBC-006-B.md"]
+    }
+  }
+}
