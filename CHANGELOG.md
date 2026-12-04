@@ -1,3 +1,33 @@
+# Unreleased
+
+**Three error rules stop reporting code that chose what they object to.** A
+sample of 30 errors across 38 repositories found about 19 false positives in three
+rules. Measured over 253 local repositories before and after, back to back:
+VBC-013 went from 135 errors to 62, VBC-034 from 319 to 160, VBC-070 from 215 to
+213, no finding was added, and no other rule changed.
+
+## Fixed
+
+- **VBC-013 empty-catch: a catch that says it was meant is not reported.** No
+  binding (`catch {}`), a binding named `_` or starting with `_`, or a try block
+  that is one call and nothing else, to a teardown method (`close`,
+  `disconnect`, `destroy`, `kill`, `unlink`, `rmSync`, `stop` and a few more) or
+  to `localStorage` / `sessionStorage`. These are dropped, as one with a comment
+  in it already was, rather than shown at a lower severity. `catch (e) {}` around
+  anything else is still an error.
+- **VBC-034 http-not-https: plain http where nothing else is possible is not
+  reported.** A host with no dot (a Docker or Kubernetes service name such as
+  `http://api:8000`), a host that is a variable with or without a port
+  (`f"http://{ip}/"`, `` `http://${host}` ``), and a revocation endpoint: a path
+  ending in `.crl`, an `ocsp` host, or an `/ocsp` path, which RFC 5280 and RFC
+  6960 serve over http on purpose. A dotless host made only of digits or hex is
+  an IPv4 address and still fires, and so does any link to a public dotted host.
+- **VBC-070 use-innerhtml: a template whose interpolations can only be numbers
+  is not reported.** `toFixed`, `toPrecision`, `toExponential` or
+  `toLocaleString` on a name or a parenthesised expression, a `Math` call, and
+  arithmetic with `-`, `*`, `/` or `%`. `${a + b}`, any name or property, and any
+  other call, such as `renderMarkdown(content)`, are still reported.
+
 # 1.18.1 - 2026-09-30
 
 **The editor panel and the command line now say the same thing.** Run over this
