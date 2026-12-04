@@ -11,8 +11,16 @@ match:
   # nothing interpolated is a constant that happens to span lines, which is how
   # markup is usually written. That was 19% of this rule's 210 findings across 90
   # repositories. `= \`<b>${name}</b>\`` still fires.
+  # An interpolation that can only produce a number is no injection point either,
+  # and is allowed inside such a template: a call to toFixed, toPrecision,
+  # toExponential or toLocaleString on a name or a parenthesised expression, a
+  # call to a Math function, or arithmetic with `-`, `*`, `/` or `%` between
+  # names and numbers. Those operators turn any operand into a number; `+` does
+  # not, so `${a + b}` still fires, and so does any interpolation of a name, a
+  # property or another call. toLocaleString is the one that trusts its
+  # receiver to be a number: on a string it hands the string back.
   regex: >-
-    \.innerHTML\s*=(?!=)(?!\s*(?:(['"])(?:(?!\1)[^\\])*\1|`(?:[^`\\$]|\\[\s\S]|\$(?!\{))*`|\s|\+)+[;\n])
+    \.innerHTML\s*=(?!=)(?!\s*(?:(['"])(?:(?!\1)[^\\])*\1|`(?:[^`\\$]|\\[\s\S]|\$(?!\{)|\$\{\s*(?:(?:[\w$.\[\]]+(?:\([^()`{}]{0,80}\))?|\([^()`{}]{0,120}\))\.(?:toFixed|toPrecision|toExponential|toLocaleString)\([^()`{}]{0,40}\)|Math\.\w+\([^()`{}]{0,80}\)|[\w$.\s]{0,80}[-*/%][\w$.\s*/%-]{0,80})\s*\})*`|\s|\+)+[;\n])
   # The exclusion has to see the lines after the `=`, which line-by-line
   # matching cannot.
   multiline: true
@@ -42,6 +50,15 @@ tests:
         <b>${name}</b>
       `;
     - el.innerHTML = `<b>` + name + `</b>`;
+    # Data interpolated into markup, and markup rendered from model output.
+    - 'banner.innerHTML = `<b>${worst.id}</b> is the slowest`;'
+    - 'li.innerHTML = `<h3>${card.title}</h3><span>${genre}</span>`;'
+    - body.innerHTML = renderMarkdown(content);
+    # Beside the number exclusion: one non-numeric interpolation is enough.
+    - 'g.innerHTML = `${r.speed.toFixed(3)}<span>${unit}</span>`;'
+    - 'g.innerHTML = `<b>${a + b}</b>`;'
+    - 'g.innerHTML = `<b>${items[i - 1]}</b>`;'
+    - 'g.innerHTML = `<b>${format(n - 1)}</b>`;'
   quiet:
     - el.textContent = text;
     - alert.innerHTML = '<i class="fa-check"></i> <span id="t"></span>';
@@ -51,6 +68,11 @@ tests:
         <p class="muted">Webhook service unavailable</p>
       `;
     - 'box.innerHTML = `<i class="x"></i>`;'
+    # Interpolations that can only be numbers.
+    - 'gauge.innerHTML = `${r.speed.toFixed(3)}<span class="gauge-unit">x</span>`;'
+    - 'bar.innerHTML = `<div style="width:${Math.round(done / total * 100)}%"></div>`;'
+    - 'svg.innerHTML = `<path d="M0,${H - pad} L${(W - pad).toFixed(1)},${H - pad}"/>`;'
+    - 'n.innerHTML = `<b>${count.toLocaleString()}</b> rows`;'
     - el.innerHTML = "";
     # A tip split over several lines for readability is still a constant.
     - |

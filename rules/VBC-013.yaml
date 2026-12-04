@@ -7,11 +7,43 @@ tags:
 match:
   ast_check:
     type: empty-catch
+  # An empty catch is reported when nothing says it was meant. Four things say so,
+  # and a deliberate catch is not reported at all, the way one with a comment in
+  # it never was: a lower severity would still put it in front of the reader as
+  # something to fix.
+  #  - a comment in the block;
+  #  - no binding, `catch {}`: the syntax exists to say the error is not wanted;
+  #  - a binding named `_` or starting with `_`, the convention for unused;
+  #  - a try block that is a single call and nothing else, to a teardown method
+  #    (abort, cancel, close, destroy, disconnect, dispose, kill, releaseLock,
+  #    removeChild, removeEventListener, revokeObjectURL, rmSync, stop,
+  #    terminate, unlink, unlinkSync, unsubscribe) or to localStorage /
+  #    sessionStorage, which a browser may refuse. Awaiting it, assigning it or
+  #    giving it an `||` / `??` default keeps it one call.
+  # Every VBC-013 finding in a sample of 30 errors across 38 repositories, eight
+  # of eight, was one of these. `catch (e) {}` around anything else is still an
+  # error.
 message: >-
   Empty catch block detected at line {line}. Swallowing errors makes debugging impossible.
 tests:
   fire:
     - try { risky(); } catch (error) {}
+    # A named binding around a call that is not teardown is a swallowed error.
+    - try { saveOrder(order); } catch (e) {}
+    - try { await api.save(order); } catch (e) {}
+    # Two statements are not one call, even when one of them is storage.
+    - "try { localStorage.setItem('k', v); render(); } catch (e) {}"
+    - try { conn.close(flush()); } catch (e) {}
   quiet:
     - try { risky(); } catch (error) { report(error); }
     - try { risky(); } catch (error) { /* nothing to do here */ }
+    - try { this.proc.disconnect(); } catch (_) {}
+    - try { risky(); } catch (_err) {}
+    - "try { savedLang = localStorage.getItem('fab-lang') || 'it'; } catch (e) {}"
+    - "try { await cdp.send('Page.stopScreencast'); } catch {}"
+    - |
+      for (const line of chunk.split('\n')) {
+        try { onEvent(JSON.parse(line.slice(6))); } catch {}
+      }
+    - try { ws.close(); } catch (e) {}
+    - try { await reader.cancel(); } catch (err) {}

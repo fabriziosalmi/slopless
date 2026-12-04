@@ -6,18 +6,28 @@ tags:
   - security
 match:
   regex: >-
-    (?<!new URL\([^)]{0,200})http://(?!localhost|127\.|0\.0\.0\.0|169\.254\.|\[::1\]|test\b|example\.(?:com|org)|www\.w3\.org|schemas?\.|json-schema\.org|purl\.org|ns\.adobe|www\.apache\.org|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|[\w.-]+\.(?:local|internal|localhost|lan)\b|(?:\$?\{[^}\n]{0,80}\}|\$\w+|%s|%\(\w+\)s):[\d{$]|[^\s'"`)]{0,120}/(?:schemas?|dtds?|xmlns?)\b)(?=[\w\[$\{])
-  # Plain http:// is the only choice, not a careless one, for four kinds of address:
+    (?<!new URL\([^)]{0,200})http://(?!localhost|127\.|0\.0\.0\.0|169\.254\.|\[::1\]|test\b|example\.(?:com|org)|www\.w3\.org|schemas?\.|json-schema\.org|purl\.org|ns\.adobe|www\.apache\.org|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|[\w.-]+\.(?:local|internal|localhost|lan)\b|(?!(?:0[xX][\da-fA-F]+|\d+)(?![\w.@-]))[\w-]+(?![\w.@-]|:[^\s/'"`@]{0,64}@)|\$?\{[^}\n]{0,80}\}|\$\w+|%s|%\(\w+\)s|(?:[\w-]+\.){0,8}ocsp\d*\.|[^\s'"`)]{0,200}(?:/(?:schemas?|dtds?|xmlns?)\b|/ocsp(?![\w.-])|\.crl(?![\w./-])))(?=[\w\[$\{])
+  # Plain http:// is the only choice, not a careless one, for these addresses:
   #  - a private range (10.x, 192.168.x, 172.16-31.x) and .local/.internal/.lan
   #    hosts, which no certificate authority will sign a certificate for;
-  #  - a host that is a variable followed by a port, `http://${host}:${port}` or
-  #    `http://{host}:{port}`: a service address being built, nearly always in a
-  #    log line saying where a local server came up;
+  #  - a host with no dot in it, `http://api:8000`: a Docker or Kubernetes
+  #    service name, which only resolves inside its own network, and which no
+  #    public certificate can name either. A host that is all digits, or 0x and
+  #    hex digits, is an IPv4 address written as one number and still fires;
+  #  - a host that is a variable, `http://${host}/`, `http://{ip}:{port}`,
+  #    `http://$HOST`: an address being built, in a log line saying where a local
+  #    server came up or in a probe choosing the scheme for a port it found open.
+  #    The literal part says nothing about where it points;
+  #  - a certificate revocation endpoint: a path ending in `.crl`, a host whose
+  #    name starts with `ocsp`, or an `/ocsp` path. RFC 5280 and RFC 6960 serve
+  #    them over http on purpose, since checking a certificate over TLS would
+  #    need the certificate checked first;
   #  - an XML namespace or DTD identifier, `.../schemas/sitemap/0.9`, which is a
   #    name that has to be spelled exactly and is never requested;
-  # 44% of this rule's 111 findings across 90 repositories were one of these.
-  # A variable host with NO port still fires: the code chose plain http for an
-  # address it does not know, which is the thing the rule is about.
+  # 44% of this rule's 111 findings across 90 repositories were a private range,
+  # a variable host with a port or a namespace. A sample of 30 errors across 38
+  # repositories found seven more in ten VBC-034 findings: service names, a CRL
+  # and a variable host with no port.
   #
   # A scheme with no host after it is prose about the scheme, not an endpoint:
   # a security standard writing "a single http:// subresource downgrades the
@@ -59,8 +69,19 @@ tests:
     # Beside the exclusions: a public address, and a variable host with no port.
     - const api = 'http://203.0.113.9/v1';
     - const probe = 'http://172.32.0.1/v1';
-    - 'fetch(`http://${target}/api`)'
     - const docs = 'http://docs.example.net/schemata/x';
+    # A link to a public site, in generated markup.
+    - |
+      html = '<a href="http://www.fsf.org/licensing/">FSF</a>';
+    # Beside the new exclusions: a dotted host that only mentions ocsp or crl
+    # elsewhere, and credentials in front of a dotted host.
+    - const page = 'http://www.example.net/docs/ocsp-explained.html';
+    - const feed = 'http://crl.example.net/feed.xml';
+    - const login = 'http://user:pw@api.example.net/';
+    - "url = 'http://api.example.net/' + path"
+    # A dotless host made of digits is an address, not a service name.
+    - const raw = 'http://3232235777/admin';
+    - const hex = 'http://0xA9FEA9FE/latest';
   quiet:
     - const api = 'https://api.example.com/v1';
     - const dev = 'http://localhost:3000';
@@ -78,6 +99,18 @@ tests:
     # A local server coming up, reported in a log line.
     - 'print(f"Serving at http://{host}:{port}")'
     - 'console.log(`listening on http://${host}:${port}`)'
+    # A variable host, with or without a port.
+    - 'fetch(`http://${target}/api`)'
+    - 'url = f"http://{ip}/" if 80 in open_ports else f"https://{ip}/"'
+    - 'curl = "http://$HOST/health"'
+    # A service name on a container network has no dot and no public certificate.
+    - 'API = "http://api:8000"'
+    - 'GATEWAY = "http://open-security-gateway:8081/internal/events"'
+    - 'const backend = "http://backend/v1/jobs";'
+    # Revocation endpoints are http by design.
+    - '"url": "http://crl.ca.example/r1.crl"'
+    - "const ocsp = 'http://ocsp.digicert.com';"
+    - "const responder = 'http://pki.example.net/ocsp';"
     # A namespace is a name, not a request.
     - "'xmlns': 'http://www.sitemaps.org/schemas/sitemap/0.9'"
     - "'itunes': 'http://www.itunes.com/dtds/podcast-1.0.dtd'"

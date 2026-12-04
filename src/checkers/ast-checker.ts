@@ -90,6 +90,71 @@ function isFunctionLikeWithBody(node: ts.Node): boolean {
     return functionBody(node) !== undefined;
 }
 
+// Methods that tear something down. Calling one on a thing that is already
+// closed, gone or never opened throws, and there is nothing left to do about it:
+// `try { ws.close(); } catch (e) {}` is the whole of the handling.
+const TEARDOWN_METHODS = new Set([
+    'abort', 'cancel', 'close', 'destroy', 'disconnect', 'dispose', 'kill',
+    'releaseLock', 'removeChild', 'removeEventListener', 'revokeObjectURL',
+    'rmSync', 'stop', 'terminate', 'unlink', 'unlinkSync', 'unsubscribe',
+]);
+
+// Web Storage throws when the browser refuses it (private mode, a sandboxed
+// frame, a full quota), and the only answer is the default the page already has.
+const WEB_STORAGE = /^(?:(?:window|globalThis|self)\.)?(?:localStorage|sessionStorage)$/;
+
+/**
+ * An empty catch the author visibly chose, which is not an error swallowed by
+ * accident. Three shapes, and only these:
+ *  - no binding at all, `catch {}`: the syntax exists to say "I do not want it";
+ *  - a binding named `_` or starting with `_`, the convention for unused;
+ *  - a try block that is one call and nothing else, to a teardown method or to
+ *    Web Storage, optionally awaited, assigned, or given an `||`/`??` default.
+ * `try { saveOrder(o); } catch (e) {}` is none of these and is still reported.
+ */
+function isDeliberateIgnore(clause: ts.CatchClause): boolean {
+    const binding = clause.variableDeclaration;
+    if (!binding) return true;
+    if (ts.isIdentifier(binding.name) && binding.name.text.startsWith('_')) return true;
+    const statements = clause.parent.tryBlock.statements;
+    if (statements.length !== 1) return false;
+    const call = singleCall(statements[0]);
+    if (!call) return false;
+    const callee = call.expression;
+    if (!ts.isPropertyAccessExpression(callee)) return false;
+    if (TEARDOWN_METHODS.has(callee.name.text)) return true;
+    return WEB_STORAGE.test(callee.expression.getText());
+}
+
+/** The one call a statement makes, looking through await, assignment and a default. */
+function singleCall(statement: ts.Statement): ts.CallExpression | undefined {
+    let expr: ts.Expression | undefined;
+    if (ts.isExpressionStatement(statement)) expr = statement.expression;
+    else if (ts.isVariableStatement(statement) && statement.declarationList.declarations.length === 1) {
+        expr = statement.declarationList.declarations[0].initializer;
+    }
+    if (expr && ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        expr = expr.right;
+    }
+    if (expr && ts.isBinaryExpression(expr) && (expr.operatorToken.kind === ts.SyntaxKind.BarBarToken
+        || expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+        && !containsCall(expr.right)) {
+        expr = expr.left;
+    }
+    while (expr && (ts.isAwaitExpression(expr) || ts.isVoidExpression(expr) || ts.isParenthesizedExpression(expr))) {
+        expr = expr.expression;
+    }
+    if (!expr || !ts.isCallExpression(expr)) return undefined;
+    // `a.close(b.save())` and `open().close()` are not one call.
+    if (containsCall(expr.expression) || expr.arguments.some(containsCall)) return undefined;
+    return expr;
+}
+
+function containsCall(node: ts.Node): boolean {
+    if (ts.isCallExpression(node) || ts.isNewExpression(node) || ts.isFunctionLike(node)) return true;
+    return ts.forEachChild(node, child => containsCall(child) || undefined) ?? false;
+}
+
 /** Lines of a file that are not part of a test block inside it. */
 function countLinesOutsideTests(source: string, ext: string): number {
     // A trailing newline ends the last line, it does not start another: counting
@@ -216,6 +281,7 @@ export class AstChecker {
         // `catch { /* already started */ }` is a decision, not an oversight. This is
         // how no-empty has always read a comment, and swallowing is still visible.
         if (/\/\/|\/\*/.test(node.block.getText())) return;
+        if (isDeliberateIgnore(node)) return;
         const { line } = ctx.sourceFile.getLineAndCharacterOfPosition(node.getStart());
         ctx.violations.push({
             ruleId: ctx.rule.id, name: ctx.rule.name, severity: ctx.rule.severity,
