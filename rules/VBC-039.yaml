@@ -5,7 +5,9 @@ category: core
 tags:
   - security
 match:
-  regex: (?<![.\w])eval\s*\(
+  # Not after `def `: a class may define its own eval(), as a model mock in a
+  # PyTorch test does; that is a method, not a call to the builtin.
+  regex: (?<![.\w])(?<!\bdef[ \t]+)eval\s*\(
   file_types:
     - js
     - ts
@@ -25,3 +27,4 @@ tests:
     # PyTorch puts a model into evaluation mode several times per script.
     - { file: a.py, code: 'model.eval()' }
     - { file: a.py, code: 'if is_eval(node): pass' }
+    - { file: a.py, code: '    def eval(self):' }

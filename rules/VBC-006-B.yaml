@@ -9,7 +9,10 @@ match:
   # Anchored to the line start and requiring exactly seven characters, because
   # that is what git writes. Read as text rather than through the scanner: a
   # file with conflict markers in it does not parse, so there is no scope to ask.
-  regex: '^(?:<{7}|={7}|>{7})(?: |$)'
+  # Only the two outer markers: a line of seven `=` alone is also how a heading
+  # is underlined in plain text and reStructuredText, and git never writes the
+  # separator without `<<<<<<<` above it and `>>>>>>>` below it.
+  regex: '^(?:<{7}|>{7})(?: |$)'
   flags: m
   scan: all
   exclude_files:
@@ -32,3 +35,5 @@ tests:
     - const arrow = a >>> b;
     - '// ======= section ======='
     - const shifted = value >>> 2;
+    # A plain-text heading inside a string, underlined with seven `=`.
+    - { file: a.py, code: "NOTICE = '''NOTICES\n=======\n\nThe list.'''" }
