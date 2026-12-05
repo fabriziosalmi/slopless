@@ -146,3 +146,33 @@ jobs:
           shasum -a 256 "$file" > "$file.sha256"
           gh release upload "$TAG" "$file" "$file.sha256" --clobber
           echo "::notice title=Extension attached::$file is on the $TAG release."
+
+      # The README tells users `uses: fabriziosalmi/slopless@v1`, and nothing moved
+      # that tag: through 1.18.1 it still served 1.4.3. It moves here, last, once
+      # npm and the GitHub release are done, and only to the newest release of its
+      # major line, so a patch to an older line does not pull it back. A refused
+      # push turns the run red with the command to do it by hand, because a tag
+      # that quietly stays behind is the failure this step exists to stop.
+      - name: move the major tag to this release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          major="${TAG%%.*}"
+          newest="$(git ls-remote --tags --refs origin "refs/tags/${major}.*" \
+            | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          if [ "$newest" != "$TAG" ]; then
+            echo "::notice title=Major tag kept::$TAG is not the newest $major release ($newest), so $major stays where it is."
+            exit 0
+          fi
+          by_hand="git tag -f $major $TAG^{} && git push -f origin refs/tags/$major"
+          git tag -f "$major" "$GITHUB_SHA"
+          if ! git push -f origin "refs/tags/$major"; then
+            echo "::error title=Major tag not moved::GitHub refused the push. By hand: $by_hand"
+            exit 1
+          fi
+          moved="$(git ls-remote origin "refs/tags/$major" | cut -f1)"
+          if [ "$moved" != "$GITHUB_SHA" ]; then
+            echo "::error title=Major tag not moved::$major is at $moved, not $GITHUB_SHA. By hand: $by_hand"
+            exit 1
+          fi
+          echo "::notice title=Major tag moved::$major now points at $TAG ($GITHUB_SHA)."
