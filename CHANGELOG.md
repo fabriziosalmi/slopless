@@ -27,6 +27,18 @@ VBC-013 went from 135 errors to 62, VBC-034 from 319 to 160, VBC-070 from 215 to
   `toLocaleString` on a name or a parenthesised expression, a `Math` call, and
   arithmetic with `-`, `*`, `/` or `%`. `${a + b}`, any name or property, and any
   other call, such as `renderMarkdown(content)`, are still reported.
+- **VBC-006-B merge-conflict-markers: a line of seven `=` alone is not
+  reported.** It is also how a heading is underlined in plain text and
+  reStructuredText, and git never writes the separator without `<<<<<<<` above
+  it and `>>>>>>>` below it, which still fire.
+- **VBC-017-B focused-test-committed: `fit(` and `fdescribe(` count only with a
+  string first.** Jasmine passes the test's name first; a page helper called
+  `fit(width)` at the start of a line was reported as a focused test.
+- **VBC-039 use-eval: a function or method named `eval` is not a call to it.**
+  `def eval(self):` in a PyTorch model mock was reported. Measured over 259
+  local repositories before and after, back to back: VBC-039 went from 23 errors
+  to 11 (the 12 dropped are all `def eval(`), VBC-017-B from 3 to 0, VBC-006-B
+  from 1 to 0, and no finding was added.
 
 # 1.18.1 - 2026-09-30
 

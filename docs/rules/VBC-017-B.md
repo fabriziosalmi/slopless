@@ -31,6 +31,10 @@ it.only("returns the cached value", async () => {});
   fdescribe("suite", () => {});
 ```
 
+```js
+fit('caches the value', () => {});
+```
+
 ## Not flagged
 
 ```js
@@ -45,8 +49,12 @@ const only = items.only;
 expect(list.only).toBe(true);
 ```
 
+```js
+  fit(current);
+```
+
 ## Pattern
 
 ```regex
-\b(?:describe|it|test|context|suite)\.only\s*\(|^[ \t]*(?:fdescribe|fit)\s*\(
+\b(?:describe|it|test|context|suite)\.only\s*\(|^[ \t]*(?:fdescribe|fit)\s*\(\s*['"`]
 ```
