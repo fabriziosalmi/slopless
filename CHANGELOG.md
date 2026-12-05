@@ -1,10 +1,13 @@
-# Unreleased
+# 1.18.2 - 2026-12-05
 
-**Three error rules stop reporting code that chose what they object to.** A
+**Six error rules stop reporting code that chose what they object to.** A
 sample of 30 errors across 38 repositories found about 19 false positives in three
 rules. Measured over 253 local repositories before and after, back to back:
 VBC-013 went from 135 errors to 62, VBC-034 from 319 to 160, VBC-070 from 215 to
-213, no finding was added, and no other rule changed.
+213, no finding was added, and no other rule changed. Clearing the remaining
+errors in those repositories then showed three more rules reporting a heading
+underline, a helper named `fit` and a method named `eval`; they are fixed too,
+measured the same way below.
 
 ## Fixed
 
