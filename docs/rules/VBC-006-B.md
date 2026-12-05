@@ -42,8 +42,15 @@ const arrow = a >>> b;
 const shifted = value >>> 2;
 ```
 
+```py
+NOTICE = '''NOTICES
+=======
+
+The list.'''
+```
+
 ## Pattern
 
 ```regex
-^(?:<{7}|={7}|>{7})(?: |$)
+^(?:<{7}|>{7})(?: |$)
 ```

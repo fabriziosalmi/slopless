@@ -50,7 +50,7 @@ Summary: 0 errors, 7 warnings.</pre>
 <div class="sl-stats">
   <span><b>152</b> rules</span>
   <span><b>0</b> dependencies</span>
-  <span><b>566</b> executable examples</span>
+  <span><b>570</b> executable examples</span>
   <span><b>0</b> errors on itself</span>
   <span><b>0</b> telemetry</span>
   <span>v1.18.1</span>
