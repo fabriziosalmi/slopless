@@ -4,6 +4,18 @@ description: Release notes for slopless, and what changed in each version.
 editLink: false
 ---
 
+# Unreleased
+
+## Fixed
+
+- **VBC-004 sql-injection-concatenation: a dict's `.values()` is not the SQL
+  keyword.** Under the `i` flag `\bVALUES\s*\(` matched `byl.values()` inside an
+  f-string that a `+` then extended, and the rule reported a print statement as
+  SQL built by concatenation. `VALUES (` now counts only when no `.` comes
+  before it, which SQL never writes. Measured over 276 local repositories before
+  and after, back to back: VBC-004 went from 71 errors to 65, the 6 dropped are
+  all `.values()` calls in Python, and no finding was added.
+
 # 1.18.2 - 2026-12-05
 
 **Six error rules stop reporting code that chose what they object to.** A
