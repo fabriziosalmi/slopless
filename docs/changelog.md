@@ -4,7 +4,12 @@ description: Release notes for slopless, and what changed in each version.
 editLink: false
 ---
 
-# Unreleased
+# 1.18.3 - 2026-12-08
+
+**The bundled CLI and the Action ship patched glob and minimatch.** The bundle
+inlines its dependencies, so fixed versions reach `npx slopless` and
+`uses: fabriziosalmi/slopless@v1` only through a release. This is also the
+first release whose workflow moves `v1` itself.
 
 ## Fixed
 
@@ -15,6 +20,25 @@ editLink: false
   before it, which SQL never writes. Measured over 276 local repositories before
   and after, back to back: VBC-004 went from 71 errors to 65, the 6 dropped are
   all `.values()` calls in Python, and no finding was added.
+- **The bundle carries glob 15.0.0 and minimatch 11.0.11.** 1.18.2 bundled glob
+  14.0.3 and minimatch 11.0.3, which Dependabot reports under
+  GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g (glob, fixed in 14.0.6) and
+  GHSA-cf2h-pxjq-68xw and GHSA-c859-jr93-m5j4 (minimatch, fixed in 11.0.7 and
+  11.0.8).
+- The MCP server's lockfile moves to cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m,
+  GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f) and hono 4.13.23. The package is
+  private, so this matters only when it is built from source.
+
+## Changed
+
+- **glob 15 lists files in another order, so the report does too.** The
+  findings are the same: on this repository's own sources the bundle built
+  with glob 14.0.8 and the one built with glob 15 report the same 90, and on a
+  fixture with a symlinked directory, a symlink loop, `node_modules` and a dot
+  directory, five patterns select the same files. glob 15 declares Node 20 or
+  22 and later; the bundle ran on Node 18.20.8, 20.20.2 and 22.23.5 and gave
+  the same 90 findings on each.
+- commander 15.1.0 and ignore 7.0.17 are bundled too.
 
 # 1.18.2 - 2026-12-05
 
