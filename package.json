@@ -40,7 +40,7 @@
     "corpus": "node scripts/corpus.js",
     "verify:action": "bash scripts/run-action-locally.sh . 'src/**/*.ts'",
     "release:prep": "npm run docs:gen && npm run build && npm test && npm run verify:rules && npm run verify:bundle",
-    "version": "node scripts/check-changelog.js && node scripts/sync-versions.js && npm run docs:gen && npm run build && git add dist docs README.md packages/*/package.json"
+    "version": "node scripts/check-changelog.js && node scripts/sync-versions.js && npm run docs:gen && npm run build && git add dist docs README.md CITATION.cff packages/*/package.json"
   },
   "keywords": [
     "linter",
