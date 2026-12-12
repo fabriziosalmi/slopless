@@ -16,6 +16,15 @@ editLink: false
   so array and object binding patterns are skipped. `const item = [1, 2];` is
   still reported.
 
+- **VBC-001 hardcoded-secret: a path to a key is not a key.**
+  `export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"` and
+  `API_KEY_FILE="/etc/app/key2.pem"` were reported as hardcoded credentials:
+  `api_key` matched inside the name and `[\w]*` swallowed the `_PATH` or
+  `_FILE` that says the value is a location. A name ending in `_path`, `_file`
+  or `_dir` (or the `-` spellings) is now skipped like `_address`, and references
+  such as `$RUNNER_TEMP/...` and `${HOME}/...` are skipped. Literal bcrypt
+  and Argon2 hashes still trigger the rule.
+
 # 1.18.3 - 2026-12-08
 
 **The bundled CLI and the Action ship patched glob and minimatch.** The bundle
