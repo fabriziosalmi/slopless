@@ -67,6 +67,32 @@ describe('SemanticChecker — collection-suffix', () => {
     });
 });
 
+describe('SemanticChecker — destructuring patterns are not names', () => {
+    it('does not flag an array destructuring from an array literal (VBC-503)', () => {
+        expect(checkRule('VBC-503', 'const [x, y] = [a, b];')).toHaveLength(0);
+    });
+
+    it('does not flag a typed array destructuring (VBC-503)', () => {
+        expect(checkRule('VBC-503', 'const [first, second]: string[] = parts;')).toHaveLength(0);
+    });
+
+    it('does not flag an object destructuring from an array literal (VBC-503)', () => {
+        expect(checkRule('VBC-503', 'const { length } = [1, 2];')).toHaveLength(0);
+    });
+
+    it('still flags a singular array name (VBC-503)', () => {
+        const violations = checkRule('VBC-503', 'const item = [1, 2];');
+        expect(violations).toHaveLength(1);
+        expect(violations[0].message).toContain("'item'");
+    });
+
+    it('does not run the boolean or shadowing checks on patterns', () => {
+        const code = 'const [x] = [true];\nconst { fs } = modules;\n';
+        expect(checkRule('VBC-501', code)).toHaveLength(0);
+        expect(check(code).filter(v => ['VBC-501', 'VBC-503'].includes(v.ruleId))).toHaveLength(0);
+    });
+});
+
 describe('SemanticChecker — boolean-redundancy', () => {
     it('flags if/else that returns true/false directly', () => {
         const code = `

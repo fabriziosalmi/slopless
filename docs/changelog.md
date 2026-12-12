@@ -4,6 +4,18 @@ description: Release notes for slopless, and what changed in each version.
 editLink: false
 ---
 
+# Unreleased
+
+## Fixed
+
+- **VBC-503 collection-naming-vibes: a destructuring pattern is not a name.**
+  `const [x, y] = [a, b];` was reported as "Array named '[x, y]' is missing a
+  plural 's'", and so was `const [first, second]: string[] = parts;`. The
+  semantic checks that read a variable's name (VBC-501, VBC-503 and the
+  shadowing check) now look only at declarations whose name is an identifier,
+  so array and object binding patterns are skipped. `const item = [1, 2];` is
+  still reported.
+
 # 1.18.3 - 2026-12-08
 
 **The bundled CLI and the Action ship patched glob and minimatch.** The bundle

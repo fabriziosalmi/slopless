@@ -30,8 +30,8 @@ export class SemanticChecker {
 
             this.traverse(sourceFile, (node) => {
                 if (type === 'boolean-naming') {
-                    if (ts.isVariableDeclaration(node) && node.initializer) {
-                        const name = node.name.getText();
+                    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+                        const name = node.name.text;
                         const isBool = this.isBooleanType(node);
                         if (isBool && !new RegExp('^(is|has|can|should|was|did|do|will)', 'i').test(name)) {
                             const { line } = sourceFile.getLineAndCharacterOfPosition(node.getStart());
@@ -67,9 +67,12 @@ export class SemanticChecker {
                     }
                 }
 
+                // These checks are about a variable's name. A destructuring
+                // pattern (`const [x, y] = ...`, `const { a } = ...`) is not a
+                // name, so only identifiers are checked.
                 if (type === 'collection-suffix') {
-                    if (ts.isVariableDeclaration(node) && node.initializer) {
-                        const name = node.name.getText();
+                    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+                        const name = node.name.text;
                         const isArray = this.isArrayType(node);
                         // The suffix check was already case-insensitive; the plural
                         // was not, so every SCREAMING_CASE constant array was told
@@ -90,8 +93,8 @@ export class SemanticChecker {
                     }
                 }
                 if (type === 'semantic-shadowing') {
-                    if (ts.isVariableDeclaration(node)) {
-                        const name = node.name.getText();
+                    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+                        const name = node.name.text;
                         // Removed 'data', 'config', 'app', 'db' as too generic to be shadowing concerns
                         // Module names only. `req` and `res` were here for Express,
                         // but they are the ordinary words for a request and a result
