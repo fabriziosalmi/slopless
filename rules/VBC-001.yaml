@@ -18,8 +18,14 @@ match:
   # every test this rule applies. Five reports in one repository, all of the
   # same constant. The camelCase spelling was never affected: `tokenAddress`
   # fails the letter boundary after the keyword.
+  #
+  # The same goes for a location: APPLE_API_KEY_PATH names where a key is
+  # stored, and `[\w]*` swallowed the `_PATH` that says so. A name ending in
+  # _path, _file or _dir is skipped like _address, and a value starting with
+  # `$` ($RUNNER_TEMP/..., ${HOME}/...) is a reference expanded at runtime,
+  # not a literal.
   regex: >-
-    (?<![A-Za-z])(api_key|secret|password|passwd|token|bearer|auth[_-]?key|access[_-]?key)(?![A-Za-z])[\w]*(?<![_-]addr)(?<![_-]address)\s*[:=]\s*['"\`](?![^'"\`]*(?:secret|password|passwd|token|apikey|api[_-]?key|credential|dummy|example|sample|test|fake|changeme|placeholder|your[_-]|xxx|\.\.\.))(?=[^'"\`]*\d)(?![^'"\`]* )([^'"\`]){8,}
+    (?<![A-Za-z])(api_key|secret|password|passwd|token|bearer|auth[_-]?key|access[_-]?key)(?![A-Za-z])[\w]*(?<![_-]addr)(?<![_-]address)(?<![_-]path)(?<![_-]file)(?<![_-]dir)\s*[:=]\s*['"\`](?!\$)(?![^'"\`]*(?:secret|password|passwd|token|apikey|api[_-]?key|credential|dummy|example|sample|test|fake|changeme|placeholder|your[_-]|xxx|\.\.\.))(?=[^'"\`]*\d)(?![^'"\`]* )([^'"\`]){8,}
   flags: i
   file_types:
     - js
@@ -71,6 +77,9 @@ tests:
     - const password = "hunter2abc";
     - 'api_key: "A9dK2mQ7xR4vL8nP1sT6wY3z"'
     - token = "ghp_9fK2mQ7xR4vL8nP1sT6wY3zB5cE0"
+    - API_KEY = "A9dK2mQ7xR4vL8nP1sT6wY3z"
+    # A suffix that is not a location still fires.
+    - api_key_value = "A9dK2mQ7xR4vL8nP1sT6wY3z"
   quiet:
     # A value with a space is a passphrase in a test, not a credential.
     - PASSWORD = "correct horse battery staple"
@@ -87,3 +96,12 @@ tests:
     # An address is public by construction, and the name says which it is.
     - const TAM_TOKEN_ADDRESS = '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512';
     - token_address = "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+    # A path to a key is not a key.
+    - export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+    - API_KEY_FILE="/etc/app/key2.pem"
+    - SECRET_DIR = "/var/lib/app1/secrets"
+    - auth_key_path = "/etc/keys/auth1.pem"
+    - PASSWORD_DIR = "/srv/app1/pw"
+    # A `$` value is expanded at runtime.
+    - password = "$DB_PASS_1"
+    - 'api_key: "${KEYS_ROOT}/prod1.key"'

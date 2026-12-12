@@ -1,3 +1,16 @@
+# Unreleased
+
+## Fixed
+
+- **VBC-001 hardcoded-secret: a path to a key is not a key.**
+  `export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"` and
+  `API_KEY_FILE="/etc/app/key2.pem"` were reported as hardcoded credentials:
+  `api_key` matched inside the name and `[\w]*` swallowed the `_PATH` or
+  `_FILE` that says the value is a location. A name ending in `_path`, `_file`
+  or `_dir` (or the `-` spellings) is now skipped like `_address`, and a value
+  starting with `$` is not reported, since `$RUNNER_TEMP/...` and `${HOME}/...`
+  are expanded at runtime. `api_key_value = "..."` still fires.
+
 # 1.18.3 - 2026-12-08
 
 **The bundled CLI and the Action ship patched glob and minimatch.** The bundle
