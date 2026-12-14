@@ -20,3 +20,6 @@ tests:
     # constant array shouting its own name was told to add the s it ends with.
     - const LANGUAGES = ['ts', 'py'];
     - const RULE_IDS = ['VBC-001'];
+    # A destructuring pattern is not a name: there is nothing to pluralise.
+    - const [x, y] = [a, b];
+    - 'const [first, second]: string[] = parts;'
