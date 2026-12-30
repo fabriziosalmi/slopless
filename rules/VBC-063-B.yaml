@@ -11,5 +11,12 @@ message: Empty block detected at line {line}. This code does nothing.
 tests:
   fire:
     - function noop() {}
+    - 'player.play().catch(function () {});'
   quiet:
     - function run() { start(); }
+    # A comment in the braces says why nothing happens, as an empty catch may.
+    - 'player.play().catch(function () { /* autoplay blocked: the user presses play */ });'
+    - |
+      function onAbort() {
+        // the request owns its cleanup
+      }

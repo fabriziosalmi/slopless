@@ -6,11 +6,16 @@ tags:
   - security
 match:
   regex: >-
-    (?:"[^"\n]*|'[^'\n]*|`[^`\n]*)(?:\bSELECT\b[^\n]{0,80}?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\b[^\n]{0,80}?\bSET\b|\bDELETE\b[^\n]{0,80}?\bFROM\b|\bWHERE\s+[A-Za-z_][\w.]*\s*(?:=|<>|!=|<|>|\b(?:IN|LIKE|IS|BETWEEN)\b)|(?<!\.)\bVALUES\s*\()[^\n]{0,120}?["'`]\s*\+|\+=?\s*(?=[^\n]*["'`]\s*\+)["'`][^\n]{0,80}?\b(?:WHERE\s|(?<!\.)VALUES\s*\(|SET\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`])|ORDER\s+BY|GROUP\s+BY|LIMIT\s+\d|AND\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`])|OR\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`]))
+    (?:"[^"\n]*|'[^'\n]*|`[^`\n]*)(?:\bSELECT\b[^\n]{0,80}?\bFROM\b|\bINSERT\s+INTO\b|\bUPDATE\b[^\n]{0,80}?\bSET\b|\bDELETE\b[^\n]{0,80}?\bFROM\b|\bWHERE\s+[A-Za-z_][\w.]*\s*(?:=|<>|!=|<|>|\bIN\b(?=\s*[(\"'`])|\bIS\b(?=\s+(?:NOT|NULL|TRUE|FALSE|DISTINCT|UNKNOWN)\b|\s*[\"'`])|\b(?:LIKE|BETWEEN)\b)|(?<!\.)\bVALUES\s*\()[^\n]{0,120}?["'`]\s*\+|\+=?\s*(?=[^\n]*["'`]\s*\+)["'`][^\n]{0,80}?\b(?:WHERE\s|(?<!\.)VALUES\s*\(|SET\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`])|ORDER\s+BY|GROUP\s+BY|LIMIT\s+\d|AND\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`])|OR\s+\w+\s*=(?!\s*(?:\?|\$\d+|:\w+|%[sd])\s*[\"'`]))
   flags: i
   # `VALUES (` counts only when no `.` comes before it: under the `i` flag it
   # matched `byl.values()`, a Python dict method inside an f-string that a `+`
   # then extended, and SQL never writes the keyword after a dot.
+  #
+  # `IS` and `IN` count only in their SQL shape: `IS` before NULL, NOT, TRUE,
+  # FALSE, DISTINCT or UNKNOWN, `IN` before a parenthesis, or either one ending
+  # the string. "Where it is installed", the placeholder of a notes field, is a
+  # pronoun and a verb, and HTML help text is full of them.
   #
   # `WHERE` has to be followed by a column and a comparison to count. On its own,
   # under the `i` flag, it matched the English word: "Select where your domains are
@@ -65,6 +70,10 @@ tests:
     - sql += " WHERE name = " + name;
     - 'q = "SELECT id FROM t WHERE id IN (" + ids + ")"'
     - 'q = "INSERT INTO t (a) VALUES (" + a + ")"'
+    # Beside the IS and IN exclusion: the SQL shapes still fire.
+    - 'q = " WHERE id IN (" + ids.join(",") + ")"'
+    - 'q = " WHERE deleted IS NOT " + flag'
+    - 'q = " WHERE id IN " + list'
   quiet:
     - 'q += " ORDER BY acquired DESC;"'
     - 'q += " LIMIT 10;"'
@@ -76,6 +85,10 @@ tests:
     # The English word, and a template placeholder that happens to be called where.
     - "const hint = '<p>Select where your domains are managed</p>' + extra;"
     - 'console.log(`render bench (${where}, ${secs}s` + tail);'
+    # English prose with a pronoun and is or in after where, in a form's help text.
+    - |
+      html = 'placeholder="Where it is installed, which ticket it was issued for">' + escapeHtml(notes) + '</textarea>';
+    - "const tip = '<p>Pick where users in your team sign in</p>' + extra;"
     # A dict method inside an f-string is not the VALUES keyword.
     - 'print(f"{len(out)} correct, {sum(byl.values())} ok | by level: " + " ".join(parts))'
     # A test builds it from a fixed table name.

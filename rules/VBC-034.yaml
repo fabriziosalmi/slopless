@@ -6,7 +6,7 @@ tags:
   - security
 match:
   regex: >-
-    (?<!new URL\([^)]{0,200})http://(?!localhost|127\.|0\.0\.0\.0|169\.254\.|\[::1\]|test\b|example\.(?:com|org)|www\.w3\.org|schemas?\.|json-schema\.org|purl\.org|ns\.adobe|www\.apache\.org|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|[\w.-]+\.(?:local|internal|localhost|lan)\b|(?!(?:0[xX][\da-fA-F]+|\d+)(?![\w.@-]))[\w-]+(?![\w.@-]|:[^\s/'"`@]{0,64}@)|\$?\{[^}\n]{0,80}\}|\$\w+|%s|%\(\w+\)s|(?:[\w-]+\.){0,8}ocsp\d*\.|[^\s'"`)]{0,200}(?:/(?:schemas?|dtds?|xmlns?)\b|/ocsp(?![\w.-])|\.crl(?![\w./-])))(?=[\w\[$\{])
+    (?<!new URL\([^)]{0,200})(?!(?<=\{)http://[^\s{}'"`]{1,200}\})http://(?!localhost|127\.|0\.0\.0\.0|169\.254\.|\[::1\]|test\b|example\.(?:com|org)|www\.w3\.org|schemas?\.|json-schema\.org|purl\.org|ns\.adobe|www\.apache\.org|10\.|192\.168\.|172\.(?:1[6-9]|2[0-9]|3[01])\.|[\w.-]+\.(?:local|internal|localhost|lan)\b|(?!(?:0[xX][\da-fA-F]+|\d+)(?![\w.@-]))[\w-]+(?![\w.@-]|:[^\s/'"`@]{0,64}@)|\$?\{[^}\n]{0,80}\}|\$\w+|%s|%\(\w+\)s|(?:[\w-]+\.){0,8}ocsp\d*\.|[^\s'"`)]{0,200}(?:/(?:schemas?|dtds?|xmlns?)\b|/ocsp(?![\w.-])|\.crl(?![\w./-])))(?=[\w\[$\{])
   # Plain http:// is the only choice, not a careless one, for these addresses:
   #  - a private range (10.x, 192.168.x, 172.16-31.x) and .local/.internal/.lan
   #    hosts, which no certificate authority will sign a certificate for;
@@ -24,6 +24,9 @@ match:
   #    need the certificate checked first;
   #  - an XML namespace or DTD identifier, `.../schemas/sitemap/0.9`, which is a
   #    name that has to be spelled exactly and is never requested;
+  #  - the same namespace in XML Clark notation, `{http://www.iana.org/assignments}`,
+  #    the form ElementTree and lxml use to qualify a tag name: the braces close
+  #    right after the URI, so it is a name and not a link;
   # 44% of this rule's 111 findings across 90 repositories were a private range,
   # a variable host with a port or a namespace. A sample of 30 errors across 38
   # repositories found seven more in ten VBC-034 findings: service names, a CRL
@@ -82,6 +85,10 @@ tests:
     # A dotless host made of digits is an address, not a service name.
     - const raw = 'http://3232235777/admin';
     - const hex = 'http://0xA9FEA9FE/latest';
+    # Beside the Clark exclusion: a brace that never closes, and a link inside
+    # a JSON body, which is quoted and so has no brace right before it.
+    - const t = '{http://api.example.net/v1';
+    - "body = '{\"u\": \"http://api.example.net/v1\"}'"
   quiet:
     - const api = 'https://api.example.com/v1';
     - const dev = 'http://localhost:3000';
@@ -114,3 +121,6 @@ tests:
     # A namespace is a name, not a request.
     - "'xmlns': 'http://www.sitemaps.org/schemas/sitemap/0.9'"
     - "'itunes': 'http://www.itunes.com/dtds/podcast-1.0.dtd'"
+    # The same namespace in Clark notation, as ElementTree qualifies a tag.
+    - 'NS = "{http://www.iana.org/assignments}"'
+    - "for rec in root.iter('{http://www.iana.org/assignments}record'):"

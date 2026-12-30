@@ -21,10 +21,24 @@ Empty block detected at line {line}. This code does nothing.
 function noop() {}
 ```
 
+```ts
+player.play().catch(function () {});
+```
+
 ## Not flagged
 
 ```ts
 function run() { start(); }
+```
+
+```ts
+player.play().catch(function () { /* autoplay blocked: the user presses play */ });
+```
+
+```ts
+function onAbort() {
+  // the request owns its cleanup
+}
 ```
 
 ## AST check
