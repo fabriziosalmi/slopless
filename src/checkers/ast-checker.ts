@@ -296,6 +296,9 @@ export class AstChecker {
         if (ts.isCatchClause(node.parent)) return;
         // `constructor(private readonly deps: Deps) {}` does its work in the signature.
         if (ts.isConstructorDeclaration(node.parent)) return;
+        // A comment in the braces says why nothing happens, as in an empty catch:
+        // `play().catch(function () { /* autoplay blocked */ })` is a decision.
+        if (/\/\/|\/\*/.test(node.getText())) return;
         const { line } = ctx.sourceFile.getLineAndCharacterOfPosition(node.getStart());
         ctx.violations.push({
             ruleId: ctx.rule.id, name: ctx.rule.name, severity: ctx.rule.severity,

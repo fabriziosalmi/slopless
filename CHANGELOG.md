@@ -12,6 +12,14 @@
   such a file under `tests/fixtures/malicious/`, the run now finishes in about
   one second with 329 findings instead of crashing.
 
+- **VBC-063-B empty-block: a comment in the braces says why nothing happens.**
+  `player.play().catch(function () { /* autoplay blocked */ })` was reported
+  as an empty block, while the same comment in an empty `catch` already
+  satisfied VBC-013. A block whose braces hold a comment is now skipped, as
+  no-empty has always read one; `function noop() {}` still triggers the rule.
+  On 212 local repositories: 114 findings fewer, all of them blocks with a
+  comment, and none added.
+
 - **A repository with no file to check still gets a report.** With `--format
   json` or `sarif` an empty file list printed nothing at all and exited 0, so a
   caller parsing stdout failed on an empty string. It now prints `[]`, or a
