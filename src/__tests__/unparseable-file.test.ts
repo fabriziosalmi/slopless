@@ -84,3 +84,32 @@ describe('a file too large to read as a string', () => {
         expect(result.stderr).toContain('blob.js');
     });
 });
+
+// minerva-monitor, a repository with no file yet, made `--format json` print
+// nothing with exit 0: not a report, and not an error either.
+describe('a repository with no file to check', () => {
+    let sandbox = '';
+    beforeAll(() => {
+        sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'slopless-empty-'));
+        fs.writeFileSync(path.join(sandbox, 'slopless.config.json'), '{}\n');
+    });
+    afterAll(() => fs.rmSync(sandbox, { recursive: true, force: true }));
+
+    const run = (format: string) => cp.spawnSync(process.execPath, [
+        CLI, '-f', format, '--no-cache', '-c', path.join(sandbox, 'slopless.config.json'), 'nothing/**/*.js',
+    ], { cwd: sandbox, encoding: 'utf8' });
+
+    it('still prints an empty JSON array', () => {
+        const result = run('json');
+        expect(result.status, result.stderr).toBe(0);
+        expect(JSON.parse(result.stdout)).toEqual([]);
+        expect(result.stderr).toContain('No files to check.');
+    });
+
+    it('still prints a SARIF document with no result', () => {
+        const result = run('sarif');
+        expect(result.status, result.stderr).toBe(0);
+        const sarif = JSON.parse(result.stdout) as { runs: { results: unknown[] }[] };
+        expect(sarif.runs[0].results).toEqual([]);
+    });
+});

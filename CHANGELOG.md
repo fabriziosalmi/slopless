@@ -12,6 +12,11 @@
   such a file under `tests/fixtures/malicious/`, the run now finishes in about
   one second with 329 findings instead of crashing.
 
+- **A repository with no file to check still gets a report.** With `--format
+  json` or `sarif` an empty file list printed nothing at all and exited 0, so a
+  caller parsing stdout failed on an empty string. It now prints `[]`, or a
+  SARIF document with no result, and says "No files to check." on stderr.
+
 - **A file over 256 MiB is skipped and named, instead of ending the run.**
   Every checker reads a file whole, and V8 cannot hold a string over 512 MiB:
   five 1 GiB test blobs left in a working tree made `readFileSync` throw and

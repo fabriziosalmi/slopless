@@ -194,8 +194,18 @@ async function runLint(files: string[], config: SloplessConfig, options: LintOpt
 
     rules = selectRules(rules, options);
 
+    // An empty repository still gets a report: a caller parsing stdout read
+    // nothing at all with exit 0, which is neither "clean" nor an error.
     if (files.length === 0) {
-        if (options.format === 'default') console.log('No files to check.');
+        if (options.format === 'json') {
+            console.log(formatJson([]));
+            console.error('No files to check.');
+        } else if (options.format === 'sarif') {
+            console.log(formatSarif([], ruleDirs));
+            console.error('No files to check.');
+        } else {
+            console.log('No files to check.');
+        }
         return;
     }
 
