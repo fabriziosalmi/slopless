@@ -2,6 +2,37 @@
 
 ## Fixed
 
+- **A file the parser cannot read no longer ends the run.** A deliberately
+  hostile fixture, 5,000 unclosed `Buffer.from(` calls in one `.js` file,
+  overflowed the TypeScript parser's stack, and the `RangeError` stopped the
+  whole scan: no report was written for any file. The AST rules now skip that
+  one file, its regex rules still run, and the run ends with a note naming
+  the files that could not be parsed. The note goes to stderr with `--format
+  json` and `sarif`, so stdout stays a valid document. On def0, which keeps
+  such a file under `tests/fixtures/malicious/`, the run now finishes in about
+  one second with 329 findings instead of crashing.
+
+- **A file over 256 MiB is skipped and named, instead of ending the run.**
+  Every checker reads a file whole, and V8 cannot hold a string over 512 MiB:
+  five 1 GiB test blobs left in a working tree made `readFileSync` throw and
+  the run printed nothing for the whole repository. Such a file is now
+  skipped and the closing note names it. The largest file a real repository
+  had scanned was a 132 MB parquet, well under the limit.
+
+- **VBC-034 http-not-https: an XML namespace in Clark notation is a name.**
+  `NS = "{http://www.iana.org/assignments}"`, the form ElementTree and lxml use
+  to qualify a tag, was reported as an insecure link. A URI with a brace right
+  before it and a closing brace right after it is now skipped. A brace that
+  never closes, and a link inside a JSON body, still trigger the rule.
+
+- **VBC-004 sql-injection-concatenation: "where it is" is English.** The
+  placeholder `"Where it is installed, which ticket it was issued for"`,
+  concatenated with an escaped value, was reported as SQL injection: `WHERE`,
+  a word and `IS` matched the comparison branch. `IS` now counts only before
+  NULL, NOT, TRUE, FALSE, DISTINCT or UNKNOWN, and `IN` only before a
+  parenthesis, or either one at the end of the string. `" WHERE id IN (" + ids`
+  and `" WHERE deleted IS NOT " + flag` still trigger the rule.
+
 - **VBC-503 collection-naming-vibes: a destructuring pattern is not a name.**
   `const [x, y] = [a, b];` was reported as "Array named '[x, y]' is missing a
   plural 's'", and so was `const [first, second]: string[] = parts;`. The

@@ -31,6 +31,11 @@ import { isGeneratedFile } from './engine/generated';
 import * as ts from 'typescript';
 
 const RULES_DIR = path.join(__dirname, '..', 'rules');
+// Every checker reads the file whole, as one string, and V8 cannot hold a string
+// over 512 MiB: a 1 GiB test blob left in a working tree ended the run for the
+// whole repository. Nothing this size is source code; the largest file a real
+// repository had scanned was a 132 MB parquet.
+const MAX_SCANNED_BYTES = 256 * 1024 * 1024;
 
 function getStagedFiles(): string[] {
     try {
@@ -230,8 +235,18 @@ async function runLint(files: string[], config: SloplessConfig, options: LintOpt
 
     // Analyze files concurrently with a CPU core boundary
     let generatedCount = 0;
+    // A file the TypeScript parser cannot take (def0's fixture of a thousand
+    // unclosed `Buffer.from(` overflows its recursion) used to throw out of the
+    // whole run, so one hostile file cost every finding of the repository.
+    // It now costs that file its AST rules, and the report names it.
+    const unparsedFiles: string[] = [];
+    const tooLargeFiles: string[] = [];
     const results = await runWithConcurrencyLimit(files, os.cpus().length, async (file) => {
         if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) {
+            return [];
+        }
+        if (fs.statSync(file).size > MAX_SCANNED_BYTES) {
+            tooLargeFiles.push(file);
             return [];
         }
 
@@ -251,15 +266,24 @@ async function runLint(files: string[], config: SloplessConfig, options: LintOpt
 
         let fileViolations: Violation[] = [];
         fileViolations = fileViolations.concat(RegexChecker.check(file, rules, undefined, vocabulary));
-        fileViolations = fileViolations.concat(AstChecker.check(file, rules));
+        let isParsed = true;
+        try {
+            fileViolations = fileViolations.concat(AstChecker.check(file, rules));
+        } catch (e) {
+            isParsed = false;
+            unparsedFiles.push(`${file} (${e instanceof Error ? e.message : String(e)})`);
+        }
         fileViolations = fileViolations.concat(await HeuristicChecker.check(file, rules));
-        fileViolations = fileViolations.concat(SemanticChecker.check(file, rules));
+        if (isParsed) {
+            fileViolations = fileViolations.concat(SemanticChecker.check(file, rules));
+        }
 
         if (tsProgram && checker) {
             fileViolations = fileViolations.concat(TypeCheckerEngine.check(file, rules, tsProgram, checker));
         }
 
-        if (currentHash) {
+        // Not cached when the parse failed: the next run must say so again.
+        if (currentHash && isParsed) {
             cacheManager.setCachedViolations(file, currentHash, fileViolations);
         }
 
@@ -303,15 +327,31 @@ async function runLint(files: string[], config: SloplessConfig, options: LintOpt
             + 'Raise it with --link-budget, or turn VBC-401 off.'
         : '';
 
+    const notParsed = unparsedFiles.length > 0
+        ? `${unparsedFiles.length} file${unparsedFiles.length === 1 ? '' : 's'} could not be parsed, so `
+            + `${unparsedFiles.length === 1 ? 'its' : 'their'} AST rules did not run (the other rules did): `
+            + unparsedFiles.sort().join('; ')
+        : '';
+    const isOneTooLarge = tooLargeFiles.length === 1;
+    const tooLarge = tooLargeFiles.length > 0
+        ? `${tooLargeFiles.length} file${isOneTooLarge ? ' is' : 's are'} over `
+            + `${MAX_SCANNED_BYTES / (1024 * 1024)} MiB, so no rule read ${isOneTooLarge ? 'it' : 'them'}: `
+            + tooLargeFiles.sort().join('; ')
+        : '';
+
     if (options.format === 'json') {
         console.log(formatJson(allViolations));
         // stderr, so the report on stdout stays a parseable array.
         console.error(describeCoverage(coverage, rules.length));
         if (unchecked) console.error(unchecked);
+        if (notParsed) console.error(notParsed);
+        if (tooLarge) console.error(tooLarge);
     } else if (options.format === 'sarif') {
         console.log(formatSarif(allViolations, ruleDirs));
         console.error(describeCoverage(coverage, rules.length));
         if (unchecked) console.error(unchecked);
+        if (notParsed) console.error(notParsed);
+        if (tooLarge) console.error(tooLarge);
     } else {
         if (allViolations.length > 0) {
             console.log(`\n🚫 Static Analysis found ${allViolations.length} issues:\n`);
@@ -332,6 +372,8 @@ async function runLint(files: string[], config: SloplessConfig, options: LintOpt
         }
         console.log(`\n${describeCoverage(coverage, rules.length)}`);
         if (unchecked) console.log(unchecked);
+        if (notParsed) console.log(notParsed);
+        if (tooLarge) console.log(tooLarge);
         if (vocabulary && vocabulary.excused > 0) {
             console.log(`${vocabulary.excused} finding${vocabulary.excused === 1 ? '' : 's'} `
                 + `excused by the project vocabulary: ${(config.vocabulary ?? []).join(', ')}.`);
