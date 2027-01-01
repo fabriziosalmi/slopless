@@ -2,6 +2,19 @@
 
 ## Fixed
 
+- **VBC-070 use-innerhtml: markup built over several lines is read to the
+  end of the statement.** A run of string literals joined with `+` is allowed
+  as a constant, and the run used to end at any line break. So
+  `el.innerHTML = '<b>' +` on one line hid the `name + '</b>';` on the next,
+  and most markup built by concatenation is written that way. The run now ends
+  at a `;`, or at a line break that is not after a trailing `+` or the `=`
+  and not before a line that starts with `+`, `.`, `?`, `:`, `&` or `|`. An
+  escaped quote (`'Let\'s go'`) stays inside its literal and a comment
+  between the pieces is skipped, so a constant written with either is still
+  a constant. On 213 local repositories, each run old then new back to back:
+  24 findings added, each one a value built from a name or a call, 1 removed
+  (a one-line constant with an escaped quote), and no other rule changed.
+
 - **A file the parser cannot read no longer ends the run.** A deliberately
   hostile fixture, 5,000 unclosed `Buffer.from(` calls in one `.js` file,
   overflowed the TypeScript parser's stack, and the `RangeError` stopped the
