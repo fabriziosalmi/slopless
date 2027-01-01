@@ -19,8 +19,15 @@ match:
   # not, so `${a + b}` still fires, and so does any interpolation of a name, a
   # property or another call. toLocaleString is the one that trusts its
   # receiver to be a number: on a string it hands the string back.
+  # The run ends at a `;`, or at a line break that ends the statement: not one
+  # after a trailing `+` or the `=` itself, and not one before a line that
+  # starts with `+`, `.`, `?`, `:`, `&` or `|`. Taking any line break as the
+  # end let `= '<b>' +` on one line hide the `name` on the next.
+  # A quote escaped with a backslash stays inside its literal, and a comment
+  # between the pieces is skipped, both before a line break and after it. A
+  # line comment runs to the end of its line, so a `;` in its text ends nothing.
   regex: >-
-    \.innerHTML\s*=(?!=)(?!\s*(?:(['"])(?:(?!\1)[^\\])*\1|`(?:[^`\\$]|\\[\s\S]|\$(?!\{)|\$\{\s*(?:(?:[\w$.\[\]]+(?:\([^()`{}]{0,80}\))?|\([^()`{}]{0,120}\))\.(?:toFixed|toPrecision|toExponential|toLocaleString)\([^()`{}]{0,40}\)|Math\.\w+\([^()`{}]{0,80}\)|[\w$.\s]{0,80}[-*/%][\w$.\s*/%-]{0,80})\s*\})*`|\s|\+)+[;\n])
+    \.innerHTML\s*=(?!=)(?!\s*(?:(['"])(?:(?!\1)[^\\\n]|\\[\s\S])*\1|`(?:[^`\\$]|\\[\s\S]|\$(?!\{)|\$\{\s*(?:(?:[\w$.\[\]]+(?:\([^()`{}]{0,80}\))?|\([^()`{}]{0,120}\))\.(?:toFixed|toPrecision|toExponential|toLocaleString)\([^()`{}]{0,40}\)|Math\.\w+\([^()`{}]{0,80}\)|[\w$.\s]{0,80}[-*/%][\w$.\s*/%-]{0,80})\s*\})*`|\s|\+|//[^\n]*(?![^\n])|/\*(?:[^*]|\*(?!/))*\*/)+(?:;|(?<![+=](?:\s|//[^\n]*(?![^\n])|/\*(?:[^*]|\*(?!/))*\*/)*)\n(?!(?:\s|//[^\n]*(?![^\n])|/\*(?:[^*]|\*(?!/))*\*/)*[+.?:&|])))
   # The exclusion has to see the lines after the `=`, which line-by-line
   # matching cannot.
   multiline: true
@@ -59,6 +66,34 @@ tests:
     - 'g.innerHTML = `<b>${a + b}</b>`;'
     - 'g.innerHTML = `<b>${items[i - 1]}</b>`;'
     - 'g.innerHTML = `<b>${format(n - 1)}</b>`;'
+    # A line that ends with `+` has not ended the statement: the value goes on.
+    - |
+      el.innerHTML = '<b>' +
+        name + '</b>';
+    - |
+      banner.innerHTML =
+        '<span>' +
+        names + '</span>';
+    # Nor has one whose next line starts with an operator or a method call.
+    - |
+      el.innerHTML = '<b>'
+        + name + '</b>';
+    - |
+      el.innerHTML = '<b>{n}</b>'
+        .replace('{n}', name);
+    # A comment between the pieces does not end the value either.
+    - |
+      el.innerHTML = '<b>' + // the name, bold
+        name + '</b>';
+    - |
+      el.innerHTML = '<b>'
+        // the name, bold
+        + name + '</b>';
+    # A semicolon inside a comment does not end the statement.
+    - |
+      el.innerHTML = '<p>' +
+        // The source is only read; nothing is saved.
+        effect() + '</p>';
   quiet:
     - el.textContent = text;
     - alert.innerHTML = '<i class="fa-check"></i> <span id="t"></span>';
@@ -79,4 +114,17 @@ tests:
       el.innerHTML =
         "Tip: try <code>/status</code>, " +
         "or <code>/help</code> for all commands.";
+    # Escaped quotes and comments between constant pieces keep them constant.
+    - |
+      overlay.innerHTML =
+        '<h2>Welcome</h2>' +
+        '<p>Let\'s get you set up</p>' +
+        // Sticky: the button stays in view.
+        '<div class="sticky"></div>' +
+        /* footer */ '</div>';
+    # The same without a semicolon: the next line starts another statement.
+    - |
+      el.innerHTML = '<b>' +
+        'Done</b>'
+      next();
     - if (el.innerHTML === "") { init(); }
